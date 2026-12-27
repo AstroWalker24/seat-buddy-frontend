@@ -7,6 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { mockEntryOptions } from '../mocks/fixtures';
@@ -163,6 +164,9 @@ export default function WelcomeScreen() {
                       </View>
                     );
                   })}
+                  <Link href="/choose-alias" style={styles.previewLink}>
+                    Preview alias setup
+                  </Link>
                 </View>
 
                 <View style={styles.privacyRow}>
@@ -201,7 +205,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   backgroundWash: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(248, 247, 244, 0.30)',
   },
   safeArea: {
@@ -333,6 +337,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600',
+  },
+  previewLink: {
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    color: colors.heading,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   privacyRow: {
     flexDirection: 'row',
