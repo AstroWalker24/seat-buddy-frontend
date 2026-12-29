@@ -26,6 +26,7 @@ export const mockPeople = {
   '55555555-5555-4555-8555-555555555555': { alias: 'AyanM' },
   '66666666-6666-4666-8666-666666666666': { alias: 'TaraN' },
   '77777777-7777-4777-8777-777777777777': { alias: 'DevS' },
+  '88888888-8888-4888-8888-888888888888': { alias: 'LeenaP' },
 };
 
 export const mockVerification = {
@@ -190,6 +191,18 @@ export const mockMatches = [
 ];
 
 export const mockExchangeRequests = [
+  {
+    id: 'ffffffff-ffff-4fff-8fff-fffffffffff8',
+    state: 'pending',
+    is_sender: false,
+    is_recipient: true,
+    expires_at: '2027-01-13T12:00:00+05:30',
+    version: 1,
+    created_at: '2026-12-20T12:30:00+05:30',
+    updated_at: '2026-12-20T12:30:00+05:30',
+    ui_other_user_id: '88888888-8888-4888-8888-888888888888',
+    ui_membership_id: mockJourneys[0].membership_id,
+  },
   {
     id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
     state: 'pending',
@@ -401,7 +414,7 @@ export const mockHomeSummary = {
   active_journey_id: mockJourneys[0].journey_id,
   active_membership_id: mockJourneys[0].membership_id,
   unread_notifications: 2,
-  pending_incoming_requests: 1,
+  pending_incoming_requests: 2,
   pending_outgoing_requests: 1,
   active_conversations: 1,
   // Use this for the second journey's designed no-match state.
