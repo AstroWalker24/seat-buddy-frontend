@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { liveBookingLookupEnabled, lookupLiveBooking } from '../api/booking-lookup';
 import { NotificationsLink } from '../components/notifications-link';
 import { OnboardingAction, OnboardingScreen, onboardingStyles } from '../components/onboarding-screen';
 import { PnrField } from '../components/pnr-field';
-import { mockJourneys, mockUiStates, mockVerification } from '../mocks/fixtures';
+import { mockJourneys, mockVerification } from '../mocks/fixtures';
 import { bookingSamplePnr, lookupPreviewBooking } from '../preview/booking-lookup';
 import { isPnr } from '../preview/journeys';
 import { formatJourneyDate } from '../utils/journey-display';
@@ -20,7 +21,7 @@ const screens = {
   },
   checking: {
     title: 'Checking your ticket',
-    description: 'Looking up the sample booking.',
+    description: 'Looking up the booking.',
   },
   found: {
     title: 'Booking found',
@@ -35,12 +36,12 @@ const screens = {
     description: 'Review your sample journey below.',
   },
   notFound: {
-    title: 'No sample booking found',
+    title: 'Booking not found',
     description: 'Check the number or use the sample PNR to try the preview.',
   },
   unavailable: {
-    title: mockUiStates.verification_unavailable.title,
-    description: mockUiStates.verification_unavailable.message,
+    title: 'Booking lookup is temporarily unavailable',
+    description: 'Try again shortly.',
   },
 };
 
@@ -48,48 +49,94 @@ export default function VerifyJourneyScreen() {
   const { from } = useLocalSearchParams();
   const fromJourneys = from === 'journeys';
   const [step, setStep] = useState(/** @type {keyof typeof screens} */ ('entry'));
+  const [accessToken, setAccessToken] = useState('');
   const [pnr, setPnr] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState(
     /** @type {ReturnType<typeof lookupPreviewBooking> | null} */ (null)
   );
   const [position, setPosition] = useState(/** @type {number | null} */ (null));
-  const timer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
+  const activeLookup = useRef(/** @type {AbortController | null} */ (null));
 
   useEffect(() => () => {
-    if (timer.current !== null) clearTimeout(timer.current);
+    activeLookup.current?.abort();
+    activeLookup.current = null;
   }, []);
 
   /** @param {string} value */
-  function checkTicket(value) {
-    if (timer.current !== null) return;
+  function checkTicket(value, useSample = false) {
+    if (activeLookup.current) return;
     if (!isPnr(value)) {
       setError('Enter a 10-digit PNR.');
       return;
     }
 
+    const live = liveBookingLookupEnabled && !useSample;
+    const token = accessToken.trim();
+    if (live && !token) {
+      setError('Enter your Seat Buddy access token first.');
+      return;
+    }
+
     Keyboard.dismiss();
-    setPnr('');
     setError('');
     setPosition(null);
     setResult(null);
-    setStep('checking');
-    const lookup = lookupPreviewBooking(value);
-    timer.current = setTimeout(() => {
-      timer.current = null;
+    if (!live) {
+      const lookup = lookupPreviewBooking(value);
+      if (!useSample) setPnr('');
       setResult(lookup);
       setStep(lookup.state);
-    }, 650);
+      return;
+    }
+
+    const controller = new AbortController();
+    activeLookup.current = controller;
+    setStep('checking');
+    void (async () => {
+      const lookup = await lookupLiveBooking(value, token, controller);
+      if (activeLookup.current !== controller) return;
+      activeLookup.current = null;
+      if ('error' in lookup) {
+        setError(lookup.error);
+        setStep('entry');
+        return;
+      }
+      if (lookup.state === 'found') setPnr('');
+      setResult(lookup);
+      setStep(lookup.state);
+    })();
   }
+
+  const screen = step === 'entry' && liveBookingLookupEnabled
+    ? { ...screens.entry, description: 'Enter the PNR from a booking you are authorized to check.' }
+    : screens[step];
 
   return (
     <OnboardingScreen
       backLabel={fromJourneys ? 'My Journeys' : 'Alias setup'}
       backHref={fromJourneys ? '/my-journeys' : '/choose-alias'}
-      {...screens[step]}
+      {...screen}
     >
       {step === 'entry' && (
         <>
+          {liveBookingLookupEnabled && (
+            <View style={styles.field}>
+              <Text style={styles.label}>Seat Buddy access token</Text>
+              <TextInput
+                accessibilityLabel="Seat Buddy access token"
+                placeholder="Development session token"
+                placeholderTextColor="#66736E"
+                autoCapitalize="none"
+                autoComplete="off"
+                autoCorrect={false}
+                secureTextEntry
+                value={accessToken}
+                onChangeText={setAccessToken}
+                style={styles.input}
+              />
+            </View>
+          )}
           <PnrField
             value={pnr}
             error={error}
@@ -101,7 +148,7 @@ export default function VerifyJourneyScreen() {
           />
           <View style={styles.actions}>
             <OnboardingAction label="Check PNR" onPress={() => checkTicket(pnr)} />
-            <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(bookingSamplePnr)} secondary />
+            <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(bookingSamplePnr, true)} secondary />
           </View>
         </>
       )}
@@ -187,7 +234,7 @@ export default function VerifyJourneyScreen() {
       {(step === 'notFound' || step === 'unavailable') && (
         <View style={styles.actions}>
           <OnboardingAction label={step === 'unavailable' ? 'Try again' : 'Edit PNR'} onPress={() => setStep('entry')} />
-          <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(bookingSamplePnr)} secondary />
+          <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(bookingSamplePnr, true)} secondary />
         </View>
       )}
     </OnboardingScreen>
