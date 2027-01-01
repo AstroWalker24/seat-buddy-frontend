@@ -20,7 +20,10 @@ function PreviewRoutes() {
       <Stack.Screen name="index" />
       <Stack.Screen name="choose-alias" />
       <Stack.Protected guard={alias !== null}>
+        <Stack.Screen name="my-journeys" />
+        <Stack.Screen name="journey-details" />
         <Stack.Screen name="verify-journey" />
+        <Stack.Screen name="reverify-journey" />
         <Stack.Screen name="berth-preferences" />
         <Stack.Screen name="discover-matches" />
         <Stack.Screen name="exchange-request" />

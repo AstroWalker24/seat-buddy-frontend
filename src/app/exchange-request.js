@@ -10,8 +10,8 @@ import { berthLabel, formatJourneyDate } from '../utils/journey-display';
 
 export default function ExchangeRequestScreen() {
   const { journeyId, matchId } = useLocalSearchParams();
-  const { preferences, requests, sendRequest } = usePreviewSession();
-  const journey = findPreviewJourney(journeyId);
+  const { journeys, preferences, requests, sendRequest } = usePreviewSession();
+  const journey = findPreviewJourney(journeys, journeyId);
   const match = journey && getPreviewMatches(journey, preferences[journey.membership_id])
     .find((candidate) => candidate.match_id === matchId);
   const backHref = journey

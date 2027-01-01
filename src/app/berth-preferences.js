@@ -3,34 +3,35 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { OnboardingAction, OnboardingScreen, onboardingStyles } from '../components/onboarding-screen';
-import { mockBerthCapabilities, mockJourneys } from '../mocks/fixtures';
+import { mockBerthCapabilities } from '../mocks/fixtures';
+import { findPreviewJourney } from '../preview/matches';
 import { usePreviewSession } from '../preview/session';
 import { berthLabel, berthLabels } from '../utils/journey-display';
 
 export default function BerthPreferencesRoute() {
-  const { journeyId } = useLocalSearchParams();
-  const journey = mockJourneys.find((item) =>
-    item.journey_id === journeyId && item.membership_status === 'verified'
-  );
+  const { journeyId, from } = useLocalSearchParams();
+  const fromDetails = from === 'journey-details';
+  const { journeys } = usePreviewSession();
+  const journey = findPreviewJourney(journeys, journeyId);
   const classCode = /** @type {keyof typeof mockBerthCapabilities | undefined} */ (journey?.mock_display.class_code);
   const supported = classCode && mockBerthCapabilities[classCode];
 
   if (!journey || !supported?.includes(journey.current_berth_type)) {
     return (
       <OnboardingScreen
-        backLabel="Journey verification"
-        backHref="/verify-journey"
+        backLabel={fromDetails ? 'My Journeys' : 'Journey verification'}
+        backHref={fromDetails ? '/my-journeys' : '/verify-journey'}
         title="Verify a journey first"
         description="Your verified ticket determines which berth types are available."
       />
     );
   }
 
-  return <BerthPreferences key={journey.journey_id} journey={journey} supported={supported} />;
+  return <BerthPreferences key={journey.journey_id} journey={journey} supported={supported} fromDetails={fromDetails} />;
 }
 
-/** @param {{ journey: (typeof mockJourneys)[number], supported: string[] }} props */
-function BerthPreferences({ journey, supported }) {
+/** @param {{ journey: import('../preview/journeys').PreviewJourney, supported: string[], fromDetails: boolean }} props */
+function BerthPreferences({ journey, supported, fromDetails }) {
   const { preferences, savePreference } = usePreviewSession();
   const existing = preferences[journey.membership_id];
   const [desired, setDesired] = useState(existing?.desired_types ?? []);
@@ -63,8 +64,10 @@ function BerthPreferences({ journey, supported }) {
 
   return (
     <OnboardingScreen
-      backLabel="Verified journey"
-      backHref="/verify-journey"
+      backLabel={fromDetails ? 'Journey details' : 'Verified journey'}
+      backHref={fromDetails
+        ? { pathname: '/journey-details', params: { journeyId: journey.journey_id } }
+        : '/verify-journey'}
       title={saved ? 'Preferences saved' : 'Berth preferences'}
       description={saved ? 'These choices are saved for this preview.' : 'Choose which berths you’d consider exchanging for.'}
     >

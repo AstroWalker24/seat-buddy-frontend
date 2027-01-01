@@ -1,7 +1,8 @@
 import { createContext, useContext, useState } from 'react';
 
-import { mockNotifications } from '../mocks/fixtures';
+import { mockJourneys, mockNotifications } from '../mocks/fixtures';
 import { findMockConversation, messageError } from './chat';
+import { refreshPreviewMembership } from './journeys';
 import { requestDecisions, seedPreviewRequests } from './requests';
 
 /** @typedef {{ desired_types: string[], is_discoverable: boolean }} PreviewPreference */
@@ -11,6 +12,8 @@ import { requestDecisions, seedPreviewRequests } from './requests';
  *   alias: string | null,
  *   setAlias: (alias: string) => void,
  *   signOut: () => void,
+ *   journeys: import('./journeys').PreviewJourney[],
+ *   reverifyMembership: (membershipId: string) => void,
  *   preferences: PreviewPreferences,
  *   requests: import('./requests').PreviewRequest[],
  *   readNotificationIds: Set<string>,
@@ -30,6 +33,7 @@ function seedReadNotificationIds() {
 /** @param {{ children: import('react').ReactNode }} props */
 export function PreviewSessionProvider({ children }) {
   const [alias, setAlias] = useState(/** @type {string | null} */ (null));
+  const [journeys, setJourneys] = useState(mockJourneys);
   const [preferences, setPreferences] = useState(/** @type {PreviewPreferences} */ ({}));
 
   const [requests, setRequests] = useState(seedPreviewRequests);
@@ -41,10 +45,16 @@ export function PreviewSessionProvider({ children }) {
 
   function signOut() {
     setAlias(null);
+    setJourneys(mockJourneys);
     setPreferences({});
     setRequests(seedPreviewRequests());
     setReadNotificationIds(seedReadNotificationIds());
     setSentMessages({});
+  }
+
+  /** @param {string} membershipId */
+  function reverifyMembership(membershipId) {
+    setJourneys((previous) => refreshPreviewMembership(previous, membershipId));
   }
 
   /** @param {string[]} ids */
@@ -109,6 +119,8 @@ export function PreviewSessionProvider({ children }) {
       alias,
       setAlias,
       signOut,
+      journeys,
+      reverifyMembership,
       preferences,
       savePreference,
       requests,

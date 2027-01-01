@@ -49,11 +49,16 @@ export default function ChooseAliasScreen() {
 
       <View style={styles.actions}>
         <OnboardingAction
-          label={saved ? 'Verify journey' : 'Save alias'}
+          label={saved ? 'Look up a booking' : 'Save alias'}
           onPress={saved ? () => router.push('/verify-journey') : saveAlias}
         />
         {saved && (
           <>
+            <OnboardingAction
+              label="My Journeys"
+              onPress={() => router.push('/my-journeys')}
+              secondary
+            />
             <OnboardingAction
               label="Edit alias"
               onPress={() => {

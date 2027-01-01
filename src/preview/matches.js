@@ -1,11 +1,11 @@
-import { mockJourneys, mockMatches } from '../mocks/fixtures';
+import { mockMatches } from '../mocks/fixtures';
 
-/** @typedef {(typeof mockJourneys)[number]} PreviewJourney */
+/** @typedef {import('./journeys').PreviewJourney} PreviewJourney */
 /** @typedef {(typeof mockMatches)[number]} PreviewMatch */
 
-/** @param {string | string[] | undefined} journeyId */
-export function findPreviewJourney(journeyId) {
-  return mockJourneys.find((journey) =>
+/** @param {PreviewJourney[]} journeys @param {string | string[] | undefined} journeyId */
+export function findPreviewJourney(journeys, journeyId) {
+  return journeys.find((journey) =>
     journey.journey_id === journeyId && journey.membership_status === 'verified'
   );
 }

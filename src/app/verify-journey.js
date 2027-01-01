@@ -1,33 +1,37 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NotificationsLink } from '../components/notifications-link';
 import { OnboardingAction, OnboardingScreen, onboardingStyles } from '../components/onboarding-screen';
+import { PnrField } from '../components/pnr-field';
 import { mockJourneys, mockUiStates, mockVerification } from '../mocks/fixtures';
+import { bookingSamplePnr, lookupPreviewBooking } from '../preview/booking-lookup';
+import { isPnr } from '../preview/journeys';
 import { formatJourneyDate } from '../utils/journey-display';
 
-// Reserved examples for this local preview. No ticket lookup is performed.
-const samplePnr = '0000000001';
-const unavailablePnr = '0000000002';
 const journey = mockJourneys[0];
 const journeyDate = formatJourneyDate(journey.service_date);
 
 const screens = {
   entry: {
-    title: 'Verify your journey',
-    description: 'Enter the 10-digit PNR from your train ticket.',
+    title: 'Look up a booking',
+    description: 'Use a sample 10-digit PNR to preview the booking details.',
   },
   checking: {
     title: 'Checking your ticket',
-    description: 'Looking for passenger entries on the sample booking.',
+    description: 'Looking up the sample booking.',
+  },
+  found: {
+    title: 'Booking found',
+    description: 'Review the reported trip details. Passenger verification is a separate step.',
   },
   choose: {
-    title: 'Choose your passenger',
-    description: 'Select your position on the ticket, counting from the top.',
+    title: 'Choose a demo passenger',
+    description: 'Select a position on the sample ticket to try the mock exchange flow.',
   },
   verified: {
-    title: 'Journey verified',
+    title: 'Demo journey verified',
     description: 'Review your sample journey below.',
   },
   notFound: {
@@ -41,10 +45,14 @@ const screens = {
 };
 
 export default function VerifyJourneyScreen() {
+  const { from } = useLocalSearchParams();
+  const fromJourneys = from === 'journeys';
   const [step, setStep] = useState(/** @type {keyof typeof screens} */ ('entry'));
   const [pnr, setPnr] = useState('');
   const [error, setError] = useState('');
-  const [focused, setFocused] = useState(false);
+  const [result, setResult] = useState(
+    /** @type {ReturnType<typeof lookupPreviewBooking> | null} */ (null)
+  );
   const [position, setPosition] = useState(/** @type {number | null} */ (null));
   const timer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
 
@@ -55,64 +63,63 @@ export default function VerifyJourneyScreen() {
   /** @param {string} value */
   function checkTicket(value) {
     if (timer.current !== null) return;
-    if (!/^[0-9]{10}$/.test(value)) {
+    if (!isPnr(value)) {
       setError('Enter a 10-digit PNR.');
       return;
     }
 
-    let result = /** @type {keyof typeof screens} */ ('notFound');
-    if (value === samplePnr) result = 'choose';
-    if (value === unavailablePnr) result = 'unavailable';
-
     Keyboard.dismiss();
     setPnr('');
     setError('');
-    setFocused(false);
     setPosition(null);
+    setResult(null);
     setStep('checking');
+    const lookup = lookupPreviewBooking(value);
     timer.current = setTimeout(() => {
       timer.current = null;
-      setStep(result);
+      setResult(lookup);
+      setStep(lookup.state);
     }, 650);
   }
 
   return (
-    <OnboardingScreen backLabel="Alias setup" backHref="/choose-alias" {...screens[step]}>
+    <OnboardingScreen
+      backLabel={fromJourneys ? 'My Journeys' : 'Alias setup'}
+      backHref={fromJourneys ? '/my-journeys' : '/choose-alias'}
+      {...screens[step]}
+    >
       {step === 'entry' && (
         <>
-          <View style={styles.field}>
-            <Text style={styles.label}>PNR</Text>
-            <TextInput
-              accessibilityLabel="PNR"
-              accessibilityHint="Enter the 10-digit number from your train ticket"
-              autoComplete="off"
-              inputMode="numeric"
-              placeholder="10-digit number"
-              placeholderTextColor="#66736E"
-              returnKeyType="done"
-              value={pnr}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              onChangeText={(value) => {
-                setPnr(value.trim());
-                setError('');
-              }}
-              onSubmitEditing={() => checkTicket(pnr)}
-              style={[styles.input, focused && styles.inputFocused, error ? styles.inputError : null]}
-            />
-            <Text accessibilityLiveRegion="polite" style={[styles.hint, error ? styles.error : null]}>
-              {error || 'Use the sample PNR for this preview.'}
-            </Text>
-          </View>
+          <PnrField
+            value={pnr}
+            error={error}
+            onChangeText={(value) => {
+              setPnr(value);
+              setError('');
+            }}
+            onSubmit={() => checkTicket(pnr)}
+          />
           <View style={styles.actions}>
             <OnboardingAction label="Check PNR" onPress={() => checkTicket(pnr)} />
-            <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(samplePnr)} secondary />
+            <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(bookingSamplePnr)} secondary />
           </View>
         </>
       )}
 
       {step === 'checking' && (
         <ActivityIndicator accessibilityLabel="Checking ticket" color="#003D32" style={styles.spinner} />
+      )}
+
+      {step === 'found' && result?.state === 'found' && (
+        <>
+          <BookingDetails booking={result.booking} />
+          <View style={styles.actions}>
+            {result.canDemo && (
+              <OnboardingAction label="Try mock passenger selection" onPress={() => setStep('choose')} />
+            )}
+            <OnboardingAction label="Check another PNR" onPress={() => setStep('entry')} secondary={result.canDemo} />
+          </View>
+        </>
       )}
 
       {step === 'choose' && (
@@ -167,6 +174,9 @@ export default function VerifyJourneyScreen() {
               })}
             />
             <OnboardingAction label="Check another PNR" onPress={() => setStep('entry')} secondary />
+            {!fromJourneys && (
+              <OnboardingAction label="My Journeys" onPress={() => router.push('/my-journeys')} secondary />
+            )}
             <View style={styles.notifications}>
               <NotificationsLink journeyId={journey.journey_id} />
             </View>
@@ -177,10 +187,34 @@ export default function VerifyJourneyScreen() {
       {(step === 'notFound' || step === 'unavailable') && (
         <View style={styles.actions}>
           <OnboardingAction label={step === 'unavailable' ? 'Try again' : 'Edit PNR'} onPress={() => setStep('entry')} />
-          <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(samplePnr)} secondary />
+          <OnboardingAction label="Use sample PNR" onPress={() => checkTicket(bookingSamplePnr)} secondary />
         </View>
       )}
     </OnboardingScreen>
+  );
+}
+
+/** @param {{ booking: import('../preview/booking-lookup').BookingSummary }} props */
+function BookingDetails({ booking }) {
+  const { train_name, train_number, journey_date, train_class, boarding, reservation_end, chart_prepared, passenger_count } = booking;
+
+  return (
+    <View style={styles.summary}>
+      <Text style={styles.trainName}>{train_name || train_number}</Text>
+      {train_name && <Text style={styles.summaryMeta}>Train number · {train_number}</Text>}
+      {journey_date && <Text style={styles.summaryMeta}>Journey date · {formatJourneyDate(journey_date)}</Text>}
+      {train_class && <Text style={styles.summaryMeta}>Class · {train_class}</Text>}
+      <View style={styles.route}>
+        <Text style={styles.station}>Boarding · {boarding?.name || boarding?.code || 'Unavailable'}</Text>
+        <Text style={styles.station}>Reserved to · {reservation_end?.name || reservation_end?.code || 'Unavailable'}</Text>
+      </View>
+      {typeof passenger_count === 'number' && (
+        <Text style={styles.summaryMeta}>{passenger_count} {passenger_count === 1 ? 'passenger' : 'passengers'} on booking</Text>
+      )}
+      <Text style={styles.summaryMeta}>
+        {typeof chart_prepared !== 'boolean' ? 'Chart status unavailable' : chart_prepared ? 'Chart prepared' : 'Chart not yet prepared'}
+      </Text>
+    </View>
   );
 }
 

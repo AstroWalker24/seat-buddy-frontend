@@ -12,8 +12,8 @@ import { berthLabel, formatJourneyDate } from '../utils/journey-display';
 
 export default function DiscoverMatchesScreen() {
   const { journeyId } = useLocalSearchParams();
-  const { preferences, requests } = usePreviewSession();
-  const journey = findPreviewJourney(journeyId);
+  const { journeys, preferences, requests } = usePreviewSession();
+  const journey = findPreviewJourney(journeys, journeyId);
   const preference = journey && preferences[journey.membership_id];
   const backHref = journey
     ? { pathname: '/berth-preferences', params: { journeyId: journey.journey_id } }
